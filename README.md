@@ -1,77 +1,76 @@
 # LuCI App AdGuard Home
 
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/stevenjoezhang/luci-app-adguardhome/build_release.yml?style=for-the-badge&logo=GitHub)](https://github.com/stevenjoezhang/luci-app-adguardhome/actions/workflows/build_release.yml)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/stevenjoezhang/luci-app-adguardhome?style=for-the-badge)](https://github.com/stevenjoezhang/luci-app-adguardhome/releases)
+[![Build & Release](https://img.shields.io/github/actions/workflow/status/Ra1nify/luci-app-adguardhome/build.yml?style=for-the-badge&logo=GitHub)](https://github.com/Ra1nify/luci-app-adguardhome/actions/workflows/build.yml)
+[![Lint](https://img.shields.io/github/actions/workflow/status/Ra1nify/luci-app-adguardhome/lint.yml?style=for-the-badge&logo=GitHub)](https://github.com/Ra1nify/luci-app-adguardhome/actions/workflows/lint.yml)
 
-A powerful LuCI interface for managing AdGuard Home - a DNS-based ad and tracker blocker that protects all devices on your network
+A LuCI interface for managing AdGuard Home - a DNS-based ad and tracker blocker that protects all devices on your network.
+
+This is a personal fork maintained as a **watchdog around the AdGuard Home core**: service lifecycle, core updates, work modes, backup/restore, and a few router-side conveniences. Anything the core's own web UI already does well (users, filters, DNS settings, query log) stays in the core UI and is not duplicated here.
 
 [中文 README](README.CN.md)
 
-Download `.ipk` and `.apk` from [Releases](https://github.com/stevenjoezhang/luci-app-adguardhome/releases)
-
-> If you want to simplify an OpenWrt setup that chains ad block with DNS rewrite services, you might want to check out the author's [Astra DNS](https://github.com/astra-sec/astra-dns) and its LuCI plugin [luci-app-astra-dns](https://github.com/astra-sec/luci-app-astra-dns).
+Download `.ipk` and `.apk` from [Releases](https://github.com/Ra1nify/luci-app-adguardhome/releases), or build them locally (see [Build](#build)).
 
 ## Features
 
-- AdGuard Home service port, username and password management
-- Download/update core in LuCI interface (supports custom download URL)
-- Compress core with `upx`, reducing storage space usage
-- DNS redirection methods:
-  - Redirect port 53 to AdGuard Home (Directly using the system firewall settings, offers better compatibility with `nftables` and also supports IPv6 redirection)
-  - As the upstream of `dnsmasq` (IP in AdGuard Home statistics will show as `127.0.0.1`, unable to track clients and adjust settings accordingly)
-  - Replace `dnsmasq` with port 53 (Ports of `dnsmasq` and AdGuard Home will be exchanged, AdGuard Home will use port 53)
-- Customization options:
-  - Customize executable file path (supports `/tmp`, auto redownload after reboot)
-  - Customize config file path
-  - Customize work directory
-  - Customize runtime log path
-- GFWList query to specific DNS server. Also check out [luci-app-autoipsetadder](https://github.com/rufengsuixing/luci-app-autoipsetadder)
-- Take over upstream DNS resolution and support split DNS routing through subscription URL lists
-- View/delete/backup runtime log in positive/reverse order with 3-second updates + local browser timezone conversion
-- Manual configuration:
-  - YAML editor support
-  - Templates for fast configuration
-- File preservation during system upgrades
-- Waits for network access at boot (3min timeout, mainly to prevent filter update failure)
-- Workdir backup on shutdown (Note: backup also triggers during IPK updates)
-- Scheduled tasks (default values, time and parameters adjustable in scheduler):
-  - Auto update IPv6 hosts and restart AdGuard Home (hourly, no restart if no updates)
-  - Auto update GFW list and restart AdGuard Home (`3:30/day`, no restart if no updates)
+- JS service pages: **Service / Core / Paths / Backup / Raw Config / Log**, with a status header (version, running state, work mode, web UI entry)
+- Work modes: `off`, `standalone` (core only), `redirect` (port 53 redirected to AdGuard Home), `upstream` (AdGuard Home as dnsmasq upstream), `exchange` (AdGuard Home takes port 53)
+- Core manager: download/update the core from GitHub releases, optional GitHub mirror/proxy with latency and speed tests, SHA-256 verified against the release metadata, optional UPX compression
+- **Device name visibility** one-click setup: makes LAN clients show their DHCP hostnames in AdGuard Home (also for link-local IPv6 clients) without disabling IPv6; the router itself shows as `router.lan`
+- IPv6 hosts sync (`sync_hosts6`): maps link-local IPv6 neighbors to DHCP hostnames in `/etc/hosts`, sticky across neighbor expiry
+- Raw YAML editor with validation: edits go through the core binary check before being written
+- Backup/restore: export/import workdir files with a preview and automatic migration of legacy archives
+- Runtime log viewer (forward/reverse, download, clear), auto-updates with the local timezone
+- Configurable paths: binary, config file, work directory, log file; waits for network on boot; workdir backup on shutdown
+- Legacy config migration runs automatically at service start/stop
 
 ## Dependencies
 
-- `wget` or `curl` (for downloading core)
+- `lua`, `ca-bundle`, `luci-compat`, `luci-lua-runtime`, `curl` (or `wget`)
 - `upx` and `xz` (optional, for core compression)
 
-Note: the plugin will install dependencies with `opkg` automatically if not present. However, if the `opkg` source is not available in your distribution, you need to include these packages during OpenWrt compilation.
+The plugin installs missing dependencies with `apk` or `opkg` automatically when a package source is available; otherwise include them in the firmware build.
+
+## Build
+
+Zero-SDK build (pure Python 3 standard library, no OpenWrt SDK needed):
+
+```sh
+python3 scripts/build_apk.py --format both   # dist/*.apk (OpenWrt 25.12+) and dist/*.ipk (opkg)
+```
+
+It packages `root/`, `luasrc/`, `htdocs/`, compiles the zh_Hans/zh_Hant `.po` files to `.lmo`, normalizes CRLF to LF, and preserves executable bits from git. If `dev/adguardhome-apk.rsa` exists (gitignored), the APK is signed with it; `--no-sign` forces an unsigned build.
+
+CI (`.github/workflows/build.yml`, same shape as luci-app-leigod) lints shell/JS/Lua, runs the tests under `tests/`, builds both formats, and publishes a GitHub Release on `v*` tags. Set the `APK_SIGN_KEY` secret to the PEM private key to get signed APKs.
+
+For firmware builds, clone into the package feed and select the package as `y` or `m` as usual.
 
 ## Known Issues
 
-- Database doesn't support filesystems that don't support `mmap` (such as `jffs2` and `data-stk-oo`). Please modify work directory; if `jffs2` is detected, the app will automatically create soft links (`ln`) for the databases to `/tmp`, but DNS database will be lost after reboot
-- If you find many localhost queries from `127.0.0.1`, the DDNS plugin might be the cause. If you don't use DDNS, please remove or comment out `/etc/hotplug.d/iface/95-ddns`. For other abnormal queries from the local machine, advanced users can use [kmod-plog-port](https://github.com/rufengsuixing/kmod-plog-port) to diagnose
+- The database doesn't support filesystems without `mmap` (such as `jffs2` and `data-stk-oo`). Change the work directory in that case; if `jffs2` is detected, the app links the databases to `/tmp`, but the DNS database will be lost after reboot
+- If you find many localhost queries from `127.0.0.1`, the DDNS plugin might be the cause. If you don't use DDNS, please remove or comment out `/etc/hotplug.d/iface/95-ddns`
 
 ## Usage
 
-- Download release and install with `opkg`
-- Or when building OpenWrt, clone the code to package path and set as `y` or `m`
+- Install the release `.apk`/`.ipk`, or build from source as above
+- Users, filtering rules, and DNS settings are managed in the AdGuard Home core web UI (see the status header for its address)
 
 ## About Compression
 
-The plugin supports compressing the AdGuard Home executable with `upx`, which is useful for devices with limited storage. Testing shows that using the `-1` parameter (Compress faster) takes 2 seconds and achieves a 42% compression rate, while using `--ultra-brute` (Try even more compression variants) takes 660 seconds and achieves a 23% compression rate.  
-Note that if the filesystem already supports compression (like `jffs2`), using `upx` may not save much space.  
-Also, compression trades RAM for ROM space, which consumes more memory during runtime.
+Compressing the core binary with `upx` is useful on devices with limited storage. Note that if the filesystem already supports compression (like `jffs2`), using `upx` may not save much space. Also, compression trades RAM for ROM space, which consumes more memory during runtime.
 
 ## OpenClash Combination Methods
 
-OpenClash and other proxy plugins often include DNS redirection features. When used with AdGuard Home, careful configuration is needed to avoid conflicts or DNS query issues. Here are recommended combination methods:
-1. Disable DNS redirection in the proxy plugin to avoid modifying `dnsmasq` settings or setting firewall rules that may conflict.
+OpenClash and other proxy plugins often include DNS redirection features. When used with AdGuard Home, careful configuration is needed to avoid conflicts:
+
+1. Disable DNS redirection in the proxy plugin to avoid modifying `dnsmasq` settings or firewall rules that may conflict.
 2. Record the DNS server address and port provided by the proxy plugin, e.g., OpenClash's default port is 7874.
-3. Set AdGuard Home's upstream DNS to the proxy plugin's DNS server address and port, e.g., `1127.0.0.1:7874`.
-4. Enable DNS redirection in AdGuard Home plugin settings to redirect port 53 to AdGuard Home.
+3. Set AdGuard Home's upstream DNS to the proxy plugin's DNS server address and port, e.g., `127.0.0.1:7874`.
+4. Enable DNS redirection in AdGuard Home (work mode `redirect` or `exchange`).
 
 ## Screenshots
 
-Example in zh-cn:  
+Example in zh-cn:
 ![Basic Settings - LuCI](screenshots/1.png)
 ![Core Settings - LuCI](screenshots/2.png)
 ![Manual Config - LuCI](screenshots/3.png)

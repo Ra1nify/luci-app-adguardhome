@@ -1,73 +1,76 @@
 # LuCI App AdGuard Home
 
-[![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/stevenjoezhang/luci-app-adguardhome/build_release.yml?style=for-the-badge&logo=GitHub)](https://github.com/stevenjoezhang/luci-app-adguardhome/actions/workflows/build_release.yml)
-[![GitHub release (latest by date)](https://img.shields.io/github/v/release/stevenjoezhang/luci-app-adguardhome?style=for-the-badge)](https://github.com/stevenjoezhang/luci-app-adguardhome/releases)
+[![Build & Release](https://img.shields.io/github/actions/workflow/status/Ra1nify/luci-app-adguardhome/build.yml?style=for-the-badge&logo=GitHub)](https://github.com/Ra1nify/luci-app-adguardhome/actions/workflows/build.yml)
+[![Lint](https://img.shields.io/github/actions/workflow/status/Ra1nify/luci-app-adguardhome/lint.yml?style=for-the-badge&logo=GitHub)](https://github.com/Ra1nify/luci-app-adguardhome/actions/workflows/lint.yml)
 
-AdGuard Home 的强大 LuCI 界面 - 基于 DNS 的广告和跟踪阻止程序，保护您网络上的所有设备
+AdGuard Home 的 LuCI 界面 - 基于 DNS 的广告和跟踪阻止程序，保护您网络上的所有设备。
 
-> 如果你想在 OpenWrt 上减少 AdGuard Home + MosDNS 等多 DNS 服务串联，同时实现广告过滤和 Cloudflare 优选 IP 重写，可以试试作者的 [Astra DNS](https://github.com/astra-sec/astra-dns) 和它的 LuCI 插件 [luci-app-astra-dns](https://github.com/astra-sec/luci-app-astra-dns)。
+本仓库是个人维护的 fork，定位是 **AdGuard Home 核心之外的看门狗插件**：只管服务生命周期、核心更新、工作模式、备份恢复，以及少量路由器侧的便利功能。核心 Web 界面已经做得很好的部分（用户、过滤规则、DNS 设置、查询日志）保留在核心界面里，不再重复实现。
+
+[English README](README.md)
+
+可从 [Releases](https://github.com/Ra1nify/luci-app-adguardhome/releases) 下载 `.ipk` 和 `.apk`，也可以本地构建（见 [构建](#构建)）。
 
 ## 功能特点
 
-- 支持管理 AdGuard Home 的服务端口、用户名和密码
-- 支持在 LuCI 界面中下载/更新核心（支持自定义 URL 下载）
-- 使用 `upx` 压缩核心，减少存储空间占用
-- DNS 重定向方式：
-  - 将 53 端口重定向到 AdGuard Home（直接使用系统防火墙设置，对 nftables 兼容更好，且支持 IPv6 重定向）
-  - 作为 `dnsmasq` 的上游（AdGuard Home 统计中 IP 会显示为 `127.0.0.1`，无法跟踪客户端并相应调整设置）
-  - 用 53 端口替换 `dnsmasq`（`dnsmasq` 和 AdGuard Home 的端口将被交换，AdGuard Home 使用 53 端口）
-- 自定义选项：
-  - 自定义可执行文件路径（支持 `/tmp`，重启后自动重新下载）
-  - 自定义配置文件路径
-  - 自定义工作目录
-  - 自定义运行日志路径
-- GFWList 查询特定 DNS 服务器。另可参考 [luci-app-autoipsetadder](https://github.com/rufengsuixing/luci-app-autoipsetadder)
-- 接管上游 DNS 服务器解析，并支持通过订阅 URL 列表实现 DNS 分流
-- 正序/倒序查看/删除/备份每 3 秒更新的运行日志 + 本地浏览器时区转换
-- 支持手动修改 AdGuard Home 配置：
-  - 支持 YAML 编辑器
-  - 提供快速配置模板
-- 系统升级时自动保留选定的文件
-- 开机启动后等待网络连接自动重启 AdGuard Home（3 分钟超时，主要防止过滤器更新失败）
-- 关机时备份选定的工作目录中的文件（注意：IPK 更新时也会触发备份）
-- 计划任务（以下为默认值，时间和参数可在计划任务中调整）：
-  - 自动更新 IPv6 主机并重启 AdGuard Home（每小时，无更新则不重启）
-  - 自动更新 GFW 列表并重启 AdGuard Home（每天 `3:30`，无更新则不重启）
+- JS 服务页面：**服务 / 核心 / 路径 / 备份 / 原始配置 / 日志**，顶部状态卡显示版本、运行状态、工作模式和核心 Web 入口
+- 工作模式：`off`（关闭）、`standalone`（仅核心）、`redirect`（53 端口重定向到 AdGuard Home）、`upstream`（作为 dnsmasq 上游）、`exchange`（AdGuard Home 接管 53 端口）
+- 核心管理器：从 GitHub 发布下载/更新核心，可选 GitHub 镜像/代理（含延迟与速度测试），按发布元数据的 SHA-256 校验，可选 UPX 压缩
+- **设备名可见性**一键配置：不开 IPv6 也能在 AdGuard Home 中以 DHCP 主机名显示局域网设备（包括链路本地 IPv6 设备），路由器本身显示为 `router.lan`
+- IPv6 主机同步（`sync_hosts6`）：把链路本地 IPv6 邻居按 MAC 映射到 DHCP 主机名写入 `/etc/hosts`，邻居过期后映射仍保留
+- 原始 YAML 编辑器（带校验）：保存前先用核心二进制做语法校验
+- 备份/恢复：导出/导入工作目录文件，导入前有预览，旧格式备份会自动迁移
+- 运行日志查看器（正序/倒序、下载、清空），按浏览器本地时区自动更新时间
+- 路径可配置：可执行文件、配置文件、工作目录、日志文件；开机等待网络；关机时备份工作目录
+- 旧版配置在服务启停时自动迁移
 
 ## 依赖
 
-- `wget` 或 `curl`（用于下载核心）
+- `lua`、`ca-bundle`、`luci-compat`、`luci-lua-runtime`、`curl`（或 `wget`）
 - `upx` 和 `xz`（可选，用于核心压缩）
 
-注意：插件会自动安装缺失的依赖，但如果你的发行版没有 `opkg` 源可用，请在 OpenWrt 编译时包含这些软件包。
+插件会在有可用软件源时自动用 `apk` 或 `opkg` 安装缺失依赖；否则请在编译固件时包含这些包。
+
+## 构建
+
+零 SDK 构建（纯 Python 3 标准库，不需要 OpenWrt SDK）：
+
+```sh
+python3 scripts/build_apk.py --format both   # dist/*.apk（OpenWrt 25.12+）和 dist/*.ipk（opkg）
+```
+
+它会打包 `root/`、`luasrc/`、`htdocs/`，把 zh_Hans/zh_Hant 的 `.po` 编译为 `.lmo`，把 CRLF 归一化为 LF，并保留 git 中的可执行位。若存在 `dev/adguardhome-apk.rsa`（已被 gitignore），APK 会用它签名；`--no-sign` 可强制打未签名包。
+
+CI（`.github/workflows/build.yml`，与 luci-app-leigod 同款）会检查 shell/JS/Lua、运行 `tests/` 下的测试、构建两种格式，并在 `v*` 标签时发布 GitHub Release。设置 `APK_SIGN_KEY` secret（PEM 私钥）即可打出签名 APK。
+
+编译固件时，把代码克隆到软件包路径并选为 `y` 或 `m` 即可。
 
 ## 已知问题
 
-- `db` 数据库不能放在不支持 `mmap` 的文件系统，如 `jffs2` 和 `data-stk-oo`，请修改工作目录；若检测到 `jffs2`，本插件会自动将数据库软链接到 `/tmp`，但重启后将丢失 DNS 数据库
-- 如发现大量来自 `127.0.0.1` 的 localhost 查询，问题原因可能是 DDNS 插件。如不使用 DDNS，请移除或注释 `/etc/hotplug.d/iface/95-ddns`。对于其他来自本地机器的异常查询，高级用户可使用 [kmod-plog-port](https://github.com/rufengsuixing/kmod-plog-port) 进行诊断
+- `db` 数据库不能放在不支持 `mmap` 的文件系统，如 `jffs2` 和 `data-stk-oo`，请修改工作目录；若检测到 `jffs2`，插件会自动将数据库软链接到 `/tmp`，但重启后将丢失 DNS 数据库
+- 如发现大量来自 `127.0.0.1` 的 localhost 查询，问题原因可能是 DDNS 插件。如不使用 DDNS，请移除或注释 `/etc/hotplug.d/iface/95-ddns`
 
 ## 使用方法
 
-- 下载发布版，用 `opkg` 安装
-- 或在编译 OpenWrt 时，将代码克隆到软件包路径并设为 `y` 或 `m`
+- 安装发布的 `.apk`/`.ipk`，或按上面从源码构建
+- 用户、过滤规则和 DNS 设置请在 AdGuard Home 核心 Web 界面中管理（地址见页面顶部状态卡）
 
 ## 关于压缩
 
-本插件支持通过 `upx` 压缩 AdGuard Home 可执行文件，便于在存储受限的设备上运行。经过对实际的可执行文件进行测试，在使用 `-1` 参数（快速压缩）进行压缩时，耗时 2 秒，压缩率 42%；在使用 `--ultra-brute` 参数（尝试更多不同压缩手段）进行压缩时，耗时 660 秒，压缩率 23%。  
-需要注意，如果文件系统本来就支持压缩，例如 `jffs2`，则使用 `upx` 压缩能进一步节省的空间占用会有限。  
-此外，压缩是用 RAM 换取 ROM 空间，在运行时会消耗更多的内存。
+使用 `upx` 压缩核心二进制在存储受限的设备上很有用。但如果文件系统本身支持压缩（如 `jffs2`），再用 `upx` 可能节省有限；压缩也是用 RAM 换 ROM，运行时内存占用会增加。
 
 ## OpenClash 组合方法
 
-OpenClash 和 passwall 等代理插件通常也包含了 DNS 重定向功能，与 AdGuard Home 结合使用时，需要谨慎设置，否则可能出现冲突或导致 DNS 查询异常。以下是推荐的组合方法：
-1. 关闭代理插件的 DNS 重定向功能，避免其修改 dnsmasq 设置或设置防火墙规则导致冲突。
-2. 记录代理插件提供的 DNS 服务器地址和端口，例如，OpenClash 的默认端口为 7874。
-3. 将 AdGuard Home 的上游 DNS 设置为代理插件提供的 DNS 服务器地址和端口，例如 `127.0.0.1:7874`。
-4. 在 AdGuard Home 插件设置中启用 DNS 重定向功能，将 53 端口重定向到 AdGuard Home。
+OpenClash 等代理插件通常也包含 DNS 重定向功能，与 AdGuard Home 组合时需要注意避免冲突：
+
+1. 关闭代理插件的 DNS 重定向，避免改动 dnsmasq 设置或与防火墙规则冲突。
+2. 记录代理插件提供的 DNS 服务器地址和端口，例如 OpenClash 默认 7874。
+3. 把 AdGuard Home 的上游 DNS 设置为代理插件的 DNS 地址端口，例如 `127.0.0.1:7874`。
+4. 在 AdGuard Home 插件中启用重定向类工作模式（`redirect` 或 `exchange`）。
 
 ## 截图
 
-中文界面示例：  
+中文界面示例：
 ![基础设置 - LuCI](screenshots/1.png)
 ![核心设置 - LuCI](screenshots/2.png)
 ![手动设置 - LuCI](screenshots/3.png)
