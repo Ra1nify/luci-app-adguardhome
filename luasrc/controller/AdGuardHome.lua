@@ -102,6 +102,36 @@ function reload_config()
 	http.prepare_content("application/json")
 	http.write("{}")
 end
+local function installed_luci_version()
+	-- Installed luci-app-adguardhome version from the apk/opkg database,
+	-- cached by database mtime.
+	local dbpath = nil
+	if fs.access("/lib/apk/db/installed") then
+		dbpath = "/lib/apk/db/installed"
+	elseif fs.access("/usr/lib/opkg/status") then
+		dbpath = "/usr/lib/opkg/status"
+	end
+	if not dbpath then return "" end
+	local dbmtime = fs.stat(dbpath, "mtime")
+	local cachefile = "/tmp/AdGuardHome_luci_version_cache"
+	local cached = fs.readfile(cachefile)
+	if cached and dbmtime and cached:match("^" .. dbmtime .. "\n") then
+		return cached:match("\n([^\n]+)") or ""
+	end
+	local data = fs.readfile(dbpath) or ""
+	local ver = ""
+	for block in (data .. "\n\n"):gmatch("(.-)\n\n") do
+		if block:match("\nP:luci%-app%-adguardhome\n") or block:match("^P:luci%-app%-adguardhome\n") or
+		   block:match("\nPackage: luci%-app%-adguardhome\n") or block:match("^Package: luci%-app%-adguardhome\n") then
+			ver = block:match("\nV:([^\n]+)") or block:match("\nVersion: ([^\n]+)") or ""
+			break
+		end
+	end
+	ver = ver:match("^(.-)%-r?%d+$") or ver
+	if dbmtime then fs.writefile(cachefile, dbmtime .. "\n" .. ver .. "\n") end
+	return ver
+end
+
 function act_status()
 	local e = {}
 	local binpath = uci:get("AdGuardHome","AdGuardHome","binpath") or "/usr/bin/AdGuardHome/AdGuardHome"
@@ -129,6 +159,7 @@ function act_status()
 	end
 	e.core_ok = version ~= nil
 	e.version = version or ""
+	e.luci_version = installed_luci_version()
 	e.httpport = uci:get("AdGuardHome","AdGuardHome","httpport") or "3000"
 
 	local logfile = uci:get("AdGuardHome","AdGuardHome","logfile") or ""

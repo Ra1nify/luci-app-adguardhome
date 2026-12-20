@@ -114,7 +114,7 @@ awk -v b="$MARK_BEGIN" -v e="$MARK_END" '
 # The router's own link-local address gets the system hostname too, unless
 # a manual entry for it already exists anywhere in the hosts file.
 OWN_ADDR=$(ip -6 addr show dev br-lan scope link 2>/dev/null | awk '/inet6 fe80/{print $2; exit}' | cut -d/ -f1)
-if [ -n "$OWN_ADDR" ] && ! grep -q "^$OWN_ADDR[[:space:]]" "$HOSTS_FILE" 2>/dev/null; then
+if [ -n "$OWN_ADDR" ] && ! grep -q "^${OWN_ADDR}[[:space:]]" "$HOSTS_FILE" 2>/dev/null; then
 	OWN_HOSTNAME=$(uci -q get system.@system[0].hostname 2>/dev/null)
 	[ -n "$OWN_HOSTNAME" ] || OWN_HOSTNAME="router"
 	case "$OWN_HOSTNAME" in

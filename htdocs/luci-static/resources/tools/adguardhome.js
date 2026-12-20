@@ -76,9 +76,20 @@ function webCellContent(status) {
     return webStatusText(status);
 }
 
+function luciVersionText(status) {
+    return status.luci_version ? 'v' + status.luci_version : '—';
+}
+
+function coreVersionText(status) {
+    return status.core_ok ? (status.version || '—') : _('None');
+}
+
 function updateStatusTable(status) {
+    const luciEl = document.getElementById('agh_st_luci');
+    if (luciEl) luciEl.textContent = luciVersionText(status);
+
     const versionEl = document.getElementById('agh_st_version');
-    if (versionEl) versionEl.textContent = status.version || _('Not available');
+    if (versionEl) versionEl.textContent = coreVersionText(status);
 
     const runningEl = document.getElementById('agh_st_running');
     if (runningEl) {
@@ -110,7 +121,8 @@ function updateStatusTable(status) {
 function buildStatusHeader(status) {
     status = status || {};
     const divider = 'border-left:1px solid rgba(128,128,128,.35)';
-    const versionCell = E('div', { id: 'agh_st_version', style: 'padding:.4em .6em' }, status.version || _('Not available'));
+    const luciCell = E('div', { id: 'agh_st_luci', style: 'padding:.4em .6em' }, luciVersionText(status));
+    const versionCell = E('div', { id: 'agh_st_version', style: 'padding:.4em .6em;' + divider }, coreVersionText(status));
     const runningCell = E('div', { id: 'agh_st_running', style: 'padding:.4em .6em;' + divider },
         status.running ? _('Running') : _('Not running'));
     const modeCell = E('div', { id: 'agh_st_mode', style: 'padding:.4em .6em;' + divider }, modeStatusText(status));
@@ -123,12 +135,14 @@ function buildStatusHeader(status) {
         return E('div', { style: style }, label);
     };
     const table = E('div', {
-        style: 'display:grid;grid-template-columns:18% 24% 38% 20%;width:100%'
+        style: 'display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%'
     }, [
-        headerCell(_('Version'), true),
+        headerCell(_('LuCI'), true),
+        headerCell(_('Core')),
         headerCell(_('Status')),
         headerCell(_('Mode')),
         headerCell(_('Web')),
+        luciCell,
         versionCell,
         runningCell,
         modeCell,

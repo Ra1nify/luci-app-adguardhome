@@ -93,6 +93,8 @@ msgstr "DNS 重定向模式"
 #inlist
 msgid "None"
 msgstr "无"
+msgid "LuCI"
+msgstr "LuCI"
 
 msgid "Run as dnsmasq upstream server"
 msgstr "作为 dnsmasq 的上游服务器"
