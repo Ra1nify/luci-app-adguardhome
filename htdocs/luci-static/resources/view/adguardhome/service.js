@@ -86,17 +86,8 @@ return view.extend({
         o.default = '1';
         o.rmempty = false;
 
-        o = s.option(form.Flag, 'sync_hosts6', _('Sync IPv6 neighbor hosts'),
-            _('Map link-local IPv6 clients to their DHCP hostnames in /etc/hosts'));
-        o.default = '0';
-        o.rmempty = false;
-
-        o = s.option(form.Flag, 'name_visibility', _('Device name visibility'),
-            _('One-click setup: reverse DNS via dnsmasq, IPv6 neighbor sync and the loopback client name'));
-        o.default = '0';
-        o.rmempty = false;
-
-        o = s.option(form.DummyValue, '_service_actions');
+        o = s.option(form.DummyValue, '_service_actions', null,
+            _('Apply name visibility: reverse DNS via dnsmasq, IPv6 neighbor sync and the loopback client name'));
         o.cfgvalue = function () {
             const btn = function (title, cls, onclick) {
                 return E('button', { class: 'cbi-button ' + cls, click: onclick }, title);
