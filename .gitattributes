@@ -1,2 +1,3 @@
-# Auto detect text files and perform LF normalization
-* text=auto
+# Auto detect text files and always check them out with LF: the package is
+# installed on OpenWrt, where CRLF breaks shell shebangs and scripts.
+* text=auto eol=lf
