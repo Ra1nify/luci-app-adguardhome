@@ -230,6 +230,8 @@ _do_redirect()
 		start_forward_dnsmasq
 	elif [ "$redirect" == "exchange" -a "$(uci get dhcp.@dnsmasq[0].port 2>/dev/null)" == "53" ]; then
 		use_port53
+	elif [ "$redirect" == "exchange" ] && [ "$(config_editor "dns.port" "" "$configpath" "1")" == "53" ]; then
+		: # already swapped: dnsmasq has left port 53 and the core owns it
 	else
 		redirected=0
 	fi

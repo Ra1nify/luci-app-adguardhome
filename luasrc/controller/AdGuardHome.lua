@@ -161,6 +161,14 @@ function act_status()
 		e.mode = "none"
 	end
 
+	if e.mode == "exchange" then
+		-- Exchange is applied once the core owns port 53 and dnsmasq has
+		-- moved off it. The AdG_redir flag only records the moment of
+		-- swapping, so verify the ports directly.
+		local dnsmasq_port = tostring(uci:get("dhcp", "@dnsmasq[0]", "port") or "53")
+		e.redirect = (dnsmasq_port ~= "53" and read_dns_option(configpath, "port") == "53")
+	end
+
 	-- Failure reason for the status table (empty when everything works).
 	e.failure = ""
 	e.failure_detail = ""
